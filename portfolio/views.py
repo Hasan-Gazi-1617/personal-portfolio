@@ -47,6 +47,14 @@ def _month_bounds(raw_month):
 def _owner_can_manage_tki(request):
     return bool(request.session.get("owner_access"))
 
+
+def _owner_required(request):
+    """Require the private owner session before showing owner-only pages."""
+    if request.session.get("owner_access"):
+        return None
+    messages.error(request, "Owner access is required. Please sign in to continue.")
+    return redirect("owner_login")
+
 def home(request):
     return render(request, "home.html")
 
