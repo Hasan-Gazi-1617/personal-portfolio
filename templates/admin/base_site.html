@@ -40,6 +40,57 @@
     line-height: 1;
   }
 </style>
+<script>
+(function () {
+  'use strict';
+
+  var storageKey = 'hasan-portfolio-theme';
+  var root = document.documentElement;
+
+  function readSavedTheme() {
+    try {
+      var saved = localStorage.getItem(storageKey);
+      return saved === 'light' || saved === 'dark' ? saved : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function applySavedTheme() {
+    var saved = readSavedTheme();
+    if (saved) {
+      root.setAttribute('data-theme', saved);
+    }
+  }
+
+  // Apply the portfolio preference before the admin page is displayed.
+  applySavedTheme();
+
+  // Keep the shared preference updated when Django Admin's own theme
+  // switcher changes the data-theme attribute.
+  if (window.MutationObserver) {
+    var observer = new MutationObserver(function () {
+      var current = root.getAttribute('data-theme');
+      if (current !== 'light' && current !== 'dark') return;
+      try {
+        localStorage.setItem(storageKey, current);
+      } catch (error) {
+        // The admin theme still works for this page if storage is unavailable.
+      }
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  // Keep an already-open admin tab in sync with theme changes made on the
+  // portfolio in another tab.
+  window.addEventListener('storage', function (event) {
+    if (event.key !== storageKey) return;
+    if (event.newValue === 'light' || event.newValue === 'dark') {
+      root.setAttribute('data-theme', event.newValue);
+    }
+  });
+})();
+</script>
 {% endblock %}
 
 {% block branding %}
