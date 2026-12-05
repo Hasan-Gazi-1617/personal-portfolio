@@ -572,17 +572,18 @@ html[data-theme="light"] .manor-dropdown .submenu-toggle[aria-expanded="true"] {
                                         <li><a class="dropdown-item" href="{% url 'attendance_admin' %}"><i class="bi bi-person-badge"></i><span>Manage Students &amp; Access Codes</span></a></li>
                                         <li><a class="dropdown-item" href="{% url 'owner_student_records' %}#student-admin"><i class="bi bi-person-lines-fill"></i><span>View Students</span></a></li>
 
-                                        <li class="dropdown-submenu">
-                                            <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false"><i class="bi bi-journals"></i><span>Explore Courses</span></a>
-                                            <ul class="dropdown-menu submenu-menu">
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'ielts' %}"><i class="bi bi-translate"></i><span>IELTS</span></a></li>
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'bcs' %}"><i class="bi bi-journal-check"></i><span>BCS</span></a></li>
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'computer-science' %}"><i class="bi bi-cpu"></i><span>Computer Science</span></a></li>
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'language-testing' %}"><i class="bi bi-translate"></i><span>Language Testing</span></a></li>
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'school-courses' %}"><i class="bi bi-book"></i><span>School Courses</span></a></li>
-                                                <li><a class="dropdown-item" href="{% url 'student_course' 'college-courses' %}"><i class="bi bi-mortarboard"></i><span>College Courses</span></a></li>
-                                            </ul>
-                                        </li>
+
+                                    </ul>
+                                </li>
+                                <li class="dropdown-submenu">
+                                    <a class="dropdown-item dropdown-toggle submenu-toggle" href="#" role="button" aria-expanded="false"><i class="bi bi-journals"></i><span>Explore Courses</span></a>
+                                    <ul class="dropdown-menu submenu-menu">
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'ielts' %}"><i class="bi bi-translate"></i><span>IELTS</span></a></li>
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'bcs' %}"><i class="bi bi-journal-check"></i><span>BCS</span></a></li>
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'computer-science' %}"><i class="bi bi-cpu"></i><span>Computer Science</span></a></li>
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'language-testing' %}"><i class="bi bi-translate"></i><span>Language Testing</span></a></li>
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'school-courses' %}"><i class="bi bi-book"></i><span>School Courses</span></a></li>
+                                        <li><a class="dropdown-item" href="{% url 'student_course' 'college-courses' %}"><i class="bi bi-mortarboard"></i><span>College Courses</span></a></li>
                                     </ul>
                                 </li>
                                 <li><a class="dropdown-item" href="{% url 'owner_teacher_view' %}"><i class="bi bi-easel"></i><span>Teacher View</span></a></li>
