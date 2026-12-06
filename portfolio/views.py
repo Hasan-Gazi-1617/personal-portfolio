@@ -1544,6 +1544,17 @@ def course_builder(request):
                 ManagedCourseModule.objects.create(course=course, title=title[:180], description=request.POST.get("module_description", "").strip()[:280], order=int(request.POST.get("module_order", 0) or 0))
                 messages.success(request, "Module added.")
                 return redirect(f"/owner/courses/?course={course.pk}")
+            elif action == "module_update":
+                module = get_object_or_404(ManagedCourseModule, pk=request.POST.get("module_id"))
+                title = request.POST.get("module_title", "").strip()
+                if not title:
+                    raise ValueError("Enter a module title.")
+                module.title = title[:180]
+                module.description = request.POST.get("module_description", "").strip()[:280]
+                module.order = int(request.POST.get("module_order", 0) or 0)
+                module.save()
+                messages.success(request, "Module updated.")
+                return redirect(f"/owner/courses/?course={module.course_id}")
             elif action == "module_delete":
                 module = get_object_or_404(ManagedCourseModule, pk=request.POST.get("module_id"))
                 course_id = module.course_id
@@ -1561,6 +1572,25 @@ def course_builder(request):
                 ManagedCourseLesson.objects.create(module=module, title=title[:180], summary=request.POST.get("lesson_summary", "").strip()[:280], content_type=kind, content=request.POST.get("content", "").strip(), video_url=request.POST.get("video_url", "").strip(), resource_url=request.POST.get("resource_url", "").strip(), resource_label=request.POST.get("resource_label", "").strip()[:120], order=int(request.POST.get("lesson_order", 0) or 0))
                 messages.success(request, "Lesson added to the curriculum.")
                 return redirect(f"/owner/courses/?course={module.course_id}")
+            elif action == "lesson_update":
+                lesson = get_object_or_404(ManagedCourseLesson, pk=request.POST.get("lesson_id"))
+                title = request.POST.get("lesson_title", "").strip()
+                if not title:
+                    raise ValueError("Enter a lesson title.")
+                kind = request.POST.get("content_type", "article")
+                if kind not in {"article", "video", "resource", "code"}:
+                    kind = "article"
+                lesson.title = title[:180]
+                lesson.summary = request.POST.get("lesson_summary", "").strip()[:280]
+                lesson.content_type = kind
+                lesson.content = request.POST.get("content", "").strip()
+                lesson.video_url = request.POST.get("video_url", "").strip()
+                lesson.resource_url = request.POST.get("resource_url", "").strip()
+                lesson.resource_label = request.POST.get("resource_label", "").strip()[:120]
+                lesson.order = int(request.POST.get("lesson_order", 0) or 0)
+                lesson.save()
+                messages.success(request, "Lesson updated.")
+                return redirect(f"/owner/courses/?course={lesson.module.course_id}")
             elif action == "lesson_delete":
                 lesson = get_object_or_404(ManagedCourseLesson, pk=request.POST.get("lesson_id"))
                 course_id = lesson.module.course_id
