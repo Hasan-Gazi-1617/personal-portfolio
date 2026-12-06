@@ -14,13 +14,11 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.text import slugify
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
@@ -30,7 +28,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 logger = logging.getLogger(__name__)
 
 from .forms import AdminTicketForm, EngineerTicketUpdateForm
-from .models import ComplaintTicket, TicketActivity, IELTSNotice, IELTSMaterial, IELTSLesson, IELTSPracticeSet, IELTSPracticeAttempt, IELTSAttendance, IELTSAssignment, IELTSAssignmentSubmission, ManagedCourse, ManagedCourseModule, ManagedCourseLesson
+from .models import ComplaintTicket, TicketActivity, IELTSNotice, IELTSMaterial, IELTSLesson, IELTSPracticeSet, IELTSPracticeAttempt, IELTSAttendance, IELTSAssignment, IELTSAssignmentSubmission
 from attendance.models import AttendanceRecord, COURSE_MODULES, StudentCourse, StudentProfile, generate_student_access_code
 from .tki_import import decode_tki_upload, import_solved_tsv
 
@@ -1488,156 +1486,6 @@ def owner_logout(request):
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import JsonResponse
-
-
-def course_builder(request):
-    denied = _owner_required(request)
-    if denied:
-        return denied
-    selected = ManagedCourse.objects.filter(pk=request.GET.get("course")).prefetch_related("modules__lessons").first() if request.GET.get("course", "").isdigit() else None
-    if request.method == "POST":
-        action = request.POST.get("action", "")
-        try:
-            if action in {"course_create", "course_update"}:
-                course = get_object_or_404(ManagedCourse, pk=request.POST.get("course_id")) if action == "course_update" else ManagedCourse()
-                title = request.POST.get("title", "").strip()
-                category = request.POST.get("category", "").strip()
-                short_description = request.POST.get("short_description", "").strip()
-                if not title or not category or not short_description:
-                    raise ValueError("Course title, category and short description are required.")
-                course.title = title[:180]
-                course.category = category[:100]
-                course.short_description = short_description[:280]
-                course.description = request.POST.get("description", "").strip()
-                course.instructor = request.POST.get("instructor", "Hasan").strip()[:120] or "Hasan"
-                course.difficulty = request.POST.get("difficulty", "beginner")
-                if course.difficulty not in {"beginner", "intermediate", "advanced"}:
-                    course.difficulty = "beginner"
-                course.duration = request.POST.get("duration", "").strip()[:80]
-                course.language = request.POST.get("language", "English").strip()[:40] or "English"
-                course.thumbnail_url = request.POST.get("thumbnail_url", "").strip()
-                course.featured = request.POST.get("featured") == "on"
-                requested_slug = request.POST.get("slug", "").strip()
-                if action == "course_create" or requested_slug:
-                    base_slug = slugify(requested_slug or title)[:190] or "course"
-                    candidate, suffix = base_slug, 2
-                    while ManagedCourse.objects.filter(slug=candidate).exclude(pk=course.pk).exists():
-                        candidate, suffix = f"{base_slug}-{suffix}", suffix + 1
-                    course.slug = candidate
-                validator = URLValidator(schemes=["http", "https"])
-                for external_url in (course.thumbnail_url,):
-                    if external_url:
-                        validator(external_url)
-                course.save()
-                messages.success(request, "Course created. You can now build its modules and lessons." if action == "course_create" else "Course details updated.")
-                return redirect(f"/owner/courses/?course={course.pk}")
-            elif action == "course_publish":
-                course = get_object_or_404(ManagedCourse, pk=request.POST.get("course_id"))
-                course.status = "published" if course.status == "draft" else "draft"
-                course.save(update_fields=["status", "updated_at"])
-                messages.success(request, f"Course moved to {course.status}.")
-                return redirect(f"/owner/courses/?course={course.pk}")
-            elif action == "course_delete":
-                course = get_object_or_404(ManagedCourse, pk=request.POST.get("course_id"))
-                course.delete()
-                messages.success(request, "Course and its curriculum deleted.")
-                return redirect("course_builder")
-            elif action == "module_create":
-                course = get_object_or_404(ManagedCourse, pk=request.POST.get("course_id"))
-                title = request.POST.get("module_title", "").strip()
-                if not title:
-                    raise ValueError("Enter a module title.")
-                ManagedCourseModule.objects.create(course=course, title=title[:180], description=request.POST.get("module_description", "").strip()[:280], order=int(request.POST.get("module_order", 0) or 0))
-                messages.success(request, "Module added.")
-                return redirect(f"/owner/courses/?course={course.pk}")
-            elif action == "module_update":
-                module = get_object_or_404(ManagedCourseModule, pk=request.POST.get("module_id"))
-                title = request.POST.get("module_title", "").strip()
-                if not title:
-                    raise ValueError("Enter a module title.")
-                module.title = title[:180]
-                module.description = request.POST.get("module_description", "").strip()[:280]
-                module.order = int(request.POST.get("module_order", 0) or 0)
-                module.save()
-                messages.success(request, "Module updated.")
-                return redirect(f"/owner/courses/?course={module.course_id}")
-            elif action == "module_delete":
-                module = get_object_or_404(ManagedCourseModule, pk=request.POST.get("module_id"))
-                course_id = module.course_id
-                module.delete()
-                messages.success(request, "Module and its lessons deleted.")
-                return redirect(f"/owner/courses/?course={course_id}")
-            elif action == "lesson_create":
-                module = get_object_or_404(ManagedCourseModule, pk=request.POST.get("module_id"))
-                title = request.POST.get("lesson_title", "").strip()
-                if not title:
-                    raise ValueError("Enter a lesson title.")
-                kind = request.POST.get("content_type", "article")
-                if kind not in {"article", "video", "resource", "code"}:
-                    kind = "article"
-                video_url = request.POST.get("video_url", "").strip()
-                resource_url = request.POST.get("resource_url", "").strip()
-                validator = URLValidator(schemes=["http", "https"])
-                for external_url in (video_url, resource_url):
-                    if external_url:
-                        validator(external_url)
-                ManagedCourseLesson.objects.create(module=module, title=title[:180], summary=request.POST.get("lesson_summary", "").strip()[:280], content_type=kind, content=request.POST.get("content", "").strip(), video_url=video_url, resource_url=resource_url, resource_label=request.POST.get("resource_label", "").strip()[:120], order=int(request.POST.get("lesson_order", 0) or 0))
-                messages.success(request, "Lesson added to the curriculum.")
-                return redirect(f"/owner/courses/?course={module.course_id}")
-            elif action == "lesson_update":
-                lesson = get_object_or_404(ManagedCourseLesson, pk=request.POST.get("lesson_id"))
-                title = request.POST.get("lesson_title", "").strip()
-                if not title:
-                    raise ValueError("Enter a lesson title.")
-                kind = request.POST.get("content_type", "article")
-                if kind not in {"article", "video", "resource", "code"}:
-                    kind = "article"
-                lesson.title = title[:180]
-                lesson.summary = request.POST.get("lesson_summary", "").strip()[:280]
-                lesson.content_type = kind
-                lesson.content = request.POST.get("content", "").strip()
-                lesson.video_url = request.POST.get("video_url", "").strip()
-                lesson.resource_url = request.POST.get("resource_url", "").strip()
-                validator = URLValidator(schemes=["http", "https"])
-                for external_url in (lesson.video_url, lesson.resource_url):
-                    if external_url:
-                        validator(external_url)
-                lesson.resource_label = request.POST.get("resource_label", "").strip()[:120]
-                lesson.order = int(request.POST.get("lesson_order", 0) or 0)
-                lesson.save()
-                messages.success(request, "Lesson updated.")
-                return redirect(f"/owner/courses/?course={lesson.module.course_id}")
-            elif action == "lesson_delete":
-                lesson = get_object_or_404(ManagedCourseLesson, pk=request.POST.get("lesson_id"))
-                course_id = lesson.module.course_id
-                lesson.delete()
-                messages.success(request, "Lesson deleted.")
-                return redirect(f"/owner/courses/?course={course_id}")
-            else:
-                raise ValueError("Unknown course builder action.")
-        except (ValueError, TypeError, ValidationError):
-            messages.error(request, "Please check the entered course details, order number and URLs. Use valid http/https links.")
-            if request.POST.get("course_id", "").isdigit():
-                return redirect(f"/owner/courses/?course={request.POST['course_id']}")
-            return redirect("course_builder")
-    courses = ManagedCourse.objects.all().prefetch_related("modules__lessons")
-    return render(request, "courses/course_builder.html", {
-        "courses": courses,
-        "selected_course": selected,
-        "total_courses": ManagedCourse.objects.count(),
-        "published_courses": ManagedCourse.objects.filter(status="published").count(),
-        "draft_courses": ManagedCourse.objects.filter(status="draft").count(),
-        "total_modules": ManagedCourseModule.objects.count(),
-    })
-
-
-def public_course_catalog(request):
-    courses = ManagedCourse.objects.filter(status="published").prefetch_related("modules")
-    category = request.GET.get("category", "").strip()
-    if category:
-        courses = courses.filter(category__iexact=category)
-    categories = ManagedCourse.objects.filter(status="published").values_list("category", flat=True).distinct()
-    return render(request, "courses/catalog.html", {"courses": courses, "categories": categories, "selected_category": category})
 
 
 def public_course_detail(request, slug):
