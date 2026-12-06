@@ -486,3 +486,61 @@ class IELTSAssignmentSubmission(models.Model):
 
     def __str__(self):
         return f"{self.student_name} · {self.assignment.title}"
+
+
+class ManagedCourse(models.Model):
+    STATUS_CHOICES = (("draft", "Draft"), ("published", "Published"))
+    DIFFICULTY_CHOICES = (("beginner", "Beginner"), ("intermediate", "Intermediate"), ("advanced", "Advanced"))
+
+    title = models.CharField(max_length=180)
+    slug = models.SlugField(max_length=200, unique=True)
+    category = models.CharField(max_length=100, db_index=True)
+    short_description = models.CharField(max_length=280)
+    description = models.TextField(blank=True)
+    instructor = models.CharField(max_length=120, blank=True, default="Hasan")
+    difficulty = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES, default="beginner")
+    duration = models.CharField(max_length=80, blank=True)
+    language = models.CharField(max_length=40, default="English")
+    thumbnail_url = models.URLField(blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft", db_index=True)
+    featured = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-featured", "-updated_at")
+
+    def __str__(self):
+        return self.title
+
+
+class ManagedCourseModule(models.Model):
+    course = models.ForeignKey(ManagedCourse, on_delete=models.CASCADE, related_name="modules")
+    title = models.CharField(max_length=180)
+    description = models.CharField(max_length=280, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+
+    def __str__(self):
+        return f"{self.course.title} · {self.title}"
+
+
+class ManagedCourseLesson(models.Model):
+    CONTENT_CHOICES = (("article", "Article"), ("video", "Video"), ("resource", "Resource"), ("code", "Code"))
+    module = models.ForeignKey(ManagedCourseModule, on_delete=models.CASCADE, related_name="lessons")
+    title = models.CharField(max_length=180)
+    summary = models.CharField(max_length=280, blank=True)
+    content_type = models.CharField(max_length=12, choices=CONTENT_CHOICES, default="article")
+    content = models.TextField(blank=True)
+    video_url = models.URLField(blank=True)
+    resource_url = models.URLField(blank=True)
+    resource_label = models.CharField(max_length=120, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+
+    def __str__(self):
+        return f"{self.module.title} · {self.title}"
