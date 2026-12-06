@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse, JsonResponse
@@ -1516,12 +1517,17 @@ def course_builder(request):
                 course.language = request.POST.get("language", "English").strip()[:40] or "English"
                 course.thumbnail_url = request.POST.get("thumbnail_url", "").strip()
                 course.featured = request.POST.get("featured") == "on"
-                if action == "course_create" or not course.slug:
-                    base_slug = slugify(request.POST.get("slug", "").strip() or title)[:190] or "course"
+                requested_slug = request.POST.get("slug", "").strip()
+                if action == "course_create" or requested_slug:
+                    base_slug = slugify(requested_slug or title)[:190] or "course"
                     candidate, suffix = base_slug, 2
                     while ManagedCourse.objects.filter(slug=candidate).exclude(pk=course.pk).exists():
                         candidate, suffix = f"{base_slug}-{suffix}", suffix + 1
                     course.slug = candidate
+                validator = URLValidator(schemes=["http", "https"])
+                for external_url in (course.thumbnail_url,):
+                    if external_url:
+                        validator(external_url)
                 course.save()
                 messages.success(request, "Course created. You can now build its modules and lessons." if action == "course_create" else "Course details updated.")
                 return redirect(f"/owner/courses/?course={course.pk}")
@@ -1569,7 +1575,13 @@ def course_builder(request):
                 kind = request.POST.get("content_type", "article")
                 if kind not in {"article", "video", "resource", "code"}:
                     kind = "article"
-                ManagedCourseLesson.objects.create(module=module, title=title[:180], summary=request.POST.get("lesson_summary", "").strip()[:280], content_type=kind, content=request.POST.get("content", "").strip(), video_url=request.POST.get("video_url", "").strip(), resource_url=request.POST.get("resource_url", "").strip(), resource_label=request.POST.get("resource_label", "").strip()[:120], order=int(request.POST.get("lesson_order", 0) or 0))
+                video_url = request.POST.get("video_url", "").strip()
+                resource_url = request.POST.get("resource_url", "").strip()
+                validator = URLValidator(schemes=["http", "https"])
+                for external_url in (video_url, resource_url):
+                    if external_url:
+                        validator(external_url)
+                ManagedCourseLesson.objects.create(module=module, title=title[:180], summary=request.POST.get("lesson_summary", "").strip()[:280], content_type=kind, content=request.POST.get("content", "").strip(), video_url=video_url, resource_url=resource_url, resource_label=request.POST.get("resource_label", "").strip()[:120], order=int(request.POST.get("lesson_order", 0) or 0))
                 messages.success(request, "Lesson added to the curriculum.")
                 return redirect(f"/owner/courses/?course={module.course_id}")
             elif action == "lesson_update":
@@ -1586,6 +1598,10 @@ def course_builder(request):
                 lesson.content = request.POST.get("content", "").strip()
                 lesson.video_url = request.POST.get("video_url", "").strip()
                 lesson.resource_url = request.POST.get("resource_url", "").strip()
+                validator = URLValidator(schemes=["http", "https"])
+                for external_url in (lesson.video_url, lesson.resource_url):
+                    if external_url:
+                        validator(external_url)
                 lesson.resource_label = request.POST.get("resource_label", "").strip()[:120]
                 lesson.order = int(request.POST.get("lesson_order", 0) or 0)
                 lesson.save()
@@ -1599,8 +1615,8 @@ def course_builder(request):
                 return redirect(f"/owner/courses/?course={course_id}")
             else:
                 raise ValueError("Unknown course builder action.")
-        except (ValueError, TypeError):
-            messages.error(request, "Please check the entered course details, order number and URLs.")
+        except (ValueError, TypeError, ValidationError):
+            messages.error(request, "Please check the entered course details, order number and URLs. Use valid http/https links.")
             if request.POST.get("course_id", "").isdigit():
                 return redirect(f"/owner/courses/?course={request.POST['course_id']}")
             return redirect("course_builder")
